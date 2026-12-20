@@ -81,7 +81,7 @@ public class App {
             pressEnterToContinue();
 
             if ("ADMIN".equalsIgnoreCase(currentUser.getRole())) {
-                adminDashboard();
+                dashboard();
             } else {
                 userDashboard(currentUser);
             }
@@ -130,12 +130,10 @@ public class App {
         }
     }
 
-    private void adminDashboard() {
+    private void dashboard() {
         while (true) {
             clearScreen();
-
-            System.out.println("\n=== ADMIN DASHBOARD ===");
-            System.out.println("1. Song Management");
+            System.out.println("\n1. Song Management");
             System.out.println("2. Artist Management");
             System.out.println("3. Album Management");
             System.out.println("4. Playlist Management");
@@ -143,35 +141,16 @@ public class App {
             System.out.println("0. Back");
 
             int choice = promptForInt("Choice: ");
-
             switch (choice) {
-                case 1 -> {
-                    clearScreen();
-                    songView.handleMenu();
-                }
-                case 2 -> {
-                    clearScreen();
-                    artistView.handleMenu();
-                }
-                case 3 -> {
-                    clearScreen();
-                    albumView.handleMenu();
-                }
-                case 4 -> {
-                    clearScreen();
-                    playlistView.handleMenu();
-                }
-                case 5 -> {
-                    clearScreen();
-                    userView.handleMenu();
-                }
+                case 1 -> songView.handleMenu();
+                case 2 -> artistView.handleMenu();
+                case 3 -> albumView.handleMenu();
+                case 4 -> playlistView.handleMenu();
+                case 5 -> userView.handleMenu();
                 case 0 -> {
                     return;
                 }
-                default -> {
-                    System.out.println("Invalid choice. Please try again.");
-                    pressEnterToContinue();
-                }
+                default -> System.out.println("Invalid choice. Please try again.");
             }
         }
     }
