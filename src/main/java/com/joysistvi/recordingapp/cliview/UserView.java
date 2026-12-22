@@ -2,6 +2,7 @@ package com.joysistvi.recordingapp.cliview;
 
 import com.joysistvi.recordingapp.model.User;
 import com.joysistvi.recordingapp.service.UserService;
+
 import java.util.List;
 import java.util.Scanner;
 
@@ -16,6 +17,7 @@ public class UserView {
 
     public void handleMenu() {
         while (true) {
+            clearScreen();
             System.out.println("\n=== USERS MANAGEMENT ===");
             System.out.println("1. View All Active Users");
             System.out.println("2. Create User");
@@ -28,40 +30,48 @@ public class UserView {
 
             int choice = promptForInt("Choose an option: ");
             switch (choice) {
-                case 1:
+                case 1 -> {
+                    clearScreen();
                     displayAllUsers();
                     pressEnterToContinue();
-                    break;
-                case 2:
+                }
+                case 2 -> {
+                    clearScreen();
                     promptCreateUser();
                     pressEnterToContinue();
-                    break;
-                case 3:
+                }
+                case 3 -> {
+                    clearScreen();
                     promptUpdateUser();
                     pressEnterToContinue();
-                    break;
-                case 4:
+                }
+                case 4 -> {
+                    clearScreen();
                     promptSearchUsers();
                     pressEnterToContinue();
-                    break;
-                case 5:
+                }
+                case 5 -> {
+                    clearScreen();
                     promptArchiveUser();
                     pressEnterToContinue();
-                    break;
-                case 6:
+                }
+                case 6 -> {
+                    clearScreen();
                     promptRestoreUser();
                     pressEnterToContinue();
-                    break;
-                case 7:
+                }
+                case 7 -> {
+                    clearScreen();
                     promptDeleteUser();
                     pressEnterToContinue();
-                    break;
-                case 0:
+                }
+                case 0 -> {
                     return;
-                default:
+                }
+                default -> {
                     System.out.println("Invalid option. Please try again.");
                     pressEnterToContinue();
-                    break;
+                }
             }
         }
     }
@@ -84,7 +94,7 @@ public class UserView {
     }
 
     public void promptCreateUser() {
-        System.out.println("\n=== CREATE / REGISTER User ===");
+        System.out.println("\n=== CREATE / REGISTER USER ===");
         System.out.print("Enter username: ");
         String username = scanner.nextLine();
         System.out.print("Enter email: ");
@@ -101,24 +111,60 @@ public class UserView {
     }
 
     public void displayAllUsers() {
-        printUserTable("\n----- Active Users -----", userService.getAllActiveUsers(), "No active users found.");
+        printUserTable("----- Active Users -----", userService.getAllActiveUsers(), "No active users found.");
+    }
+
+    public void promptUpdateUser() {
+        System.out.println("\n=== UPDATE USER ===");
+        List<User> activeUsers = userService.getAllActiveUsers();
+        printUserTable("----- Active Users -----", activeUsers, "No active users found.");
+        if (activeUsers == null || activeUsers.isEmpty()) {
+            return;
+        }
+
+        int id = promptForInt("Enter User ID to update: ");
+        User existingUser = userService.findById(id);
+
+        if (existingUser == null) {
+            System.out.println("User with ID " + id + " not found.");
+            return;
+        }
+
+        String username = promptOptionalString("Username", existingUser.getUsername());
+        String email = promptOptionalString("Email", existingUser.getEmail());
+        String role = promptOptionalString("Role (ADMIN/USER)", existingUser.getRole());
+
+        System.out.print("Password (Enter to keep current): ");
+        String rawPassword = scanner.nextLine().trim();
+
+        boolean updated = userService.updateUser(id, username, rawPassword, email, role);
+        if (updated) {
+            System.out.println("User updated successfully.");
+            displayAllUsers();
+        } else {
+            System.out.println("User update failed.");
+        }
     }
 
     public void promptSearchUsers() {
-        System.out.println("\n=== SEARCH Users ===");
+        System.out.println("\n=== SEARCH USERS ===");
         System.out.print("Enter username keyword: ");
         String keyword = scanner.nextLine();
 
         List<User> matches = userService.searchUsers(keyword);
-        printUserTable("\n----- Search Users (Keyword: '" + keyword.trim() + "') -----",
+        printUserTable("----- Search Users (Keyword: '" + keyword.trim() + "') -----",
                 matches, "No matching active users found.");
     }
 
     public void promptArchiveUser() {
-        System.out.println("\n=== ARCHIVE User ===");
-        displayAllUsers();
-        int id = promptForInt("Enter user ID to archive: ");
+        System.out.println("\n=== ARCHIVE USER ===");
+        List<User> activeUsers = userService.getAllActiveUsers();
+        printUserTable("----- Active Users -----", activeUsers, "No active users found.");
+        if (activeUsers == null || activeUsers.isEmpty()) {
+            return;
+        }
 
+        int id = promptForInt("Enter user ID to archive: ");
         boolean archived = userService.archiveUser(id);
         if (archived) {
             System.out.println("User ID " + id + " archived successfully!");
@@ -128,10 +174,9 @@ public class UserView {
     }
 
     public void promptRestoreUser() {
-        System.out.println("\n=== RESTORE User ===");
+        System.out.println("\n=== RESTORE USER ===");
         List<User> archivedUsers = userService.getAllArchivedUsers();
-        printUserTable("\n----- Archived Users -----", archivedUsers, "No archived users found.");
-
+        printUserTable("----- Archived Users -----", archivedUsers, "No archived users found.");
         if (archivedUsers == null || archivedUsers.isEmpty()) {
             return;
         }
@@ -146,15 +191,19 @@ public class UserView {
     }
 
     public void promptDeleteUser() {
-        System.out.println("\n=== DELETE User ===");
-        displayAllUsers();
-        int id = promptForInt("Enter user ID to permanently delete: ");
+        System.out.println("\n=== DELETE USER ===");
+        List<User> activeUsers = userService.getAllActiveUsers();
+        printUserTable("----- Active Users -----", activeUsers, "No active users found.");
+        if (activeUsers == null || activeUsers.isEmpty()) {
+            return;
+        }
 
+        int id = promptForInt("Enter user ID to permanently delete: ");
         boolean deleted = userService.deleteUser(id);
         if (deleted) {
             System.out.println("User ID " + id + " deleted successfully!");
         } else {
-            System.out.println("No user deleted (check ID or input).");
+            System.out.println("No user deleted (check ID or linked playlists).");
         }
     }
 
@@ -190,6 +239,12 @@ public class UserView {
         System.out.println(border);
     }
 
+    private String promptOptionalString(String label, String currentValue) {
+        System.out.print(label + " [" + currentValue + "] (Enter to keep): ");
+        String input = scanner.nextLine().trim();
+        return input.isEmpty() ? currentValue : input;
+    }
+
     private String truncate(String text, int maxLength) {
         if (text == null) {
             return "";
@@ -220,57 +275,8 @@ public class UserView {
         }
     }
 
-    public void promptUpdateUser() {
-        System.out.println("\n=== UPDATE USER ===");
-        displayAllUsers();
-        int id = promptForInt("Enter User ID to update: ");
-        User existingUser = userService.findById(id);
-
-        if (existingUser == null) {
-            System.out.println("User with ID " + id + " not found.");
-            return;
-        }
-
-        String username = promptOptionalString("Username", existingUser.getUsername());
-        String role = promptOptionalString("Role (ADMIN/USER)", existingUser.getRole());
-
-        // Hindi ipapakita ang actual password sa prompt para clean at safe:
-        System.out.print("Password (Enter to keep current): ");
-        String rawPassword = scanner.nextLine().trim();
-        String password = rawPassword.isEmpty() ? existingUser.getPassword() : rawPassword;
-
-        // Kung individual parameters ang tinatanggap ng userService.updateUser mo:
-        userService.updateUser(id, username, password);
-
-        // O kung User object ang tinatanggap ng userService.updateUser mo:
-        // existingUser.setUsername(username);
-        // existingUser.setPassword(password);
-        // existingUser.setRole(role);
-        // userService.updateUser(existingUser);
-
-        System.out.println("User updated successfully.");
-    }
-
-    // Para sa String fields: blank / Enter = retain current value
-    private String promptOptionalString(String label, String currentValue) {
-        System.out.print(label + " [" + currentValue + "] (Enter to keep): ");
-        String input = scanner.nextLine().trim();
-        return input.isEmpty() ? currentValue : input;
-    }
-
-    // Para sa int fields (hal. length, releaseYear, ID): blank / Enter = retain current value
-    private int promptOptionalInt(String label, int currentValue) {
-        while (true) {
-            System.out.print(label + " [" + currentValue + "] (Enter to keep): ");
-            String input = scanner.nextLine().trim();
-            if (input.isEmpty()) {
-                return currentValue;
-            }
-            try {
-                return Integer.parseInt(input);
-            } catch (NumberFormatException e) {
-                System.out.println("Invalid input. Enter a valid number or press Enter to keep [" + currentValue + "].");
-            }
-        }
+    private void clearScreen() {
+        System.out.print("\033[H\033[2J");
+        System.out.flush();
     }
 }

@@ -2,10 +2,13 @@ package com.joysistvi.recordingapp.service;
 
 import com.joysistvi.recordingapp.model.Artist;
 import com.joysistvi.recordingapp.repository.ArtistRepository;
+
 import java.util.ArrayList;
 import java.util.List;
 
 public class ArtistServiceImpl implements ArtistService {
+    private static final int MAX_NAME_LENGTH = 50;
+
     private final ArtistRepository artistRepository;
 
     public ArtistServiceImpl(ArtistRepository artistRepository) {
@@ -14,18 +17,19 @@ public class ArtistServiceImpl implements ArtistService {
 
     @Override
     public List<Artist> getAllActiveArtists() {
-        return artistRepository.findAllActive();
+        List<Artist> artists = artistRepository.findAllActive();
+        return artists != null ? artists : new ArrayList<>();
     }
 
     @Override
     public List<Artist> getAllArchivedArtists() {
-        return artistRepository.findAllArchived();
+        List<Artist> artists = artistRepository.findAllArchived();
+        return artists != null ? artists : new ArrayList<>();
     }
 
     @Override
     public boolean createArtist(String name) {
-        if (name == null || name.trim().isEmpty()) {
-            System.out.println("Validation Error: Artist name cannot be blank.");
+        if (!isValidName(name)) {
             return false;
         }
         return artistRepository.save(new Artist(name.trim()));
@@ -37,12 +41,10 @@ public class ArtistServiceImpl implements ArtistService {
             System.out.println("Validation Error: Artist ID must be greater than 0.");
             return false;
         }
-        if (name == null || name.trim().isEmpty()) {
-            System.out.println("Validation Error: Artist name cannot be blank.");
+        if (!isValidName(name)) {
             return false;
         }
-        Artist updated = new Artist(id, name.trim());
-        return artistRepository.update(updated);
+        return artistRepository.update(new Artist(id, name.trim()));
     }
 
     @Override
@@ -78,17 +80,28 @@ public class ArtistServiceImpl implements ArtistService {
             System.out.println("Validation Error: Search keyword cannot be blank.");
             return new ArrayList<>();
         }
-        return artistRepository.searchByName(keyword.trim());
+        List<Artist> matches = artistRepository.searchByName(keyword.trim());
+        return matches != null ? matches : new ArrayList<>();
     }
 
     @Override
     public Artist getArtistById(int id) {
-
         if (id <= 0) {
-            System.out.println("Validation Error: Artist Id must be greater than 0");
+            System.out.println("Validation Error: Artist ID must be greater than 0.");
             return null;
         }
-
         return artistRepository.findById(id);
+    }
+
+    private boolean isValidName(String name) {
+        if (name == null || name.trim().isEmpty()) {
+            System.out.println("Validation Error: Artist name cannot be blank.");
+            return false;
+        }
+        if (name.trim().length() > MAX_NAME_LENGTH) {
+            System.out.println("Validation Error: Artist name cannot exceed " + MAX_NAME_LENGTH + " characters.");
+            return false;
+        }
+        return true;
     }
 }

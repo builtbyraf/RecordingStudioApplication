@@ -2,6 +2,7 @@ package com.joysistvi.recordingapp.repository;
 
 import com.joysistvi.recordingapp.config.DbConnection;
 import com.joysistvi.recordingapp.model.User;
+
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -26,13 +27,7 @@ public class UserRepositoryImpl implements UserRepository {
              ResultSet rs = prep.executeQuery()) {
 
             while (rs.next()) {
-                users.add(new User(
-                        rs.getInt("id"),
-                        rs.getString("username"),
-                        rs.getString("password"),
-                        rs.getString("email"),
-                        rs.getString("role")
-                ));
+                users.add(mapRow(rs));
             }
         } catch (SQLException e) {
             System.out.println("Repository Error (findAllActive): " + e.getMessage());
@@ -50,13 +45,7 @@ public class UserRepositoryImpl implements UserRepository {
              ResultSet rs = prep.executeQuery()) {
 
             while (rs.next()) {
-                users.add(new User(
-                        rs.getInt("id"),
-                        rs.getString("username"),
-                        rs.getString("password"),
-                        rs.getString("email"),
-                        rs.getString("role")
-                ));
+                users.add(mapRow(rs));
             }
         } catch (SQLException e) {
             System.out.println("Repository Error (findAllArchived): " + e.getMessage());
@@ -72,20 +61,32 @@ public class UserRepositoryImpl implements UserRepository {
              PreparedStatement prep = conn.prepareStatement(query)) {
 
             prep.setString(1, username);
-
             try (ResultSet rs = prep.executeQuery()) {
                 if (rs.next()) {
-                    return new User(
-                            rs.getInt("id"),
-                            rs.getString("username"),
-                            rs.getString("password"),
-                            rs.getString("email"),
-                            rs.getString("role")
-                    );
+                    return mapRow(rs);
                 }
             }
         } catch (SQLException e) {
             System.out.println("Repository Error (findByUsername): " + e.getMessage());
+        }
+        return null;
+    }
+
+    @Override
+    public User findById(int id) {
+        String query = "SELECT id, username, password, email, role FROM users WHERE id = ? AND is_archived = 0";
+
+        try (Connection conn = dbConnection.connect();
+             PreparedStatement prep = conn.prepareStatement(query)) {
+
+            prep.setInt(1, id);
+            try (ResultSet rs = prep.executeQuery()) {
+                if (rs.next()) {
+                    return mapRow(rs);
+                }
+            }
+        } catch (SQLException e) {
+            System.out.println("Repository Error (findById): " + e.getMessage());
         }
         return null;
     }
@@ -103,24 +104,34 @@ public class UserRepositoryImpl implements UserRepository {
             prep.setString(4, user.getRole());
             return prep.executeUpdate() > 0;
         } catch (SQLException e) {
-            System.out.println("Repository Error (save): " + e.getMessage());
+            if (e.getErrorCode() == 1062) {
+                System.out.println("Cannot save user: username or email already exists.");
+            } else {
+                System.out.println("Repository Error (save): " + e.getMessage());
+            }
             return false;
         }
     }
 
     @Override
     public boolean update(User user) {
-        String query = "UPDATE users SET username = ?, email = ? WHERE id = ?";
+        String query = "UPDATE users SET username = ?, password = ?, email = ?, role = ? WHERE id = ? AND is_archived = 0";
 
         try (Connection conn = dbConnection.connect();
              PreparedStatement prep = conn.prepareStatement(query)) {
 
             prep.setString(1, user.getUsername());
-            prep.setString(2, user.getEmail());
-            prep.setInt(3, user.getId());
+            prep.setString(2, user.getPassword());
+            prep.setString(3, user.getEmail());
+            prep.setString(4, user.getRole());
+            prep.setInt(5, user.getId());
             return prep.executeUpdate() > 0;
         } catch (SQLException e) {
-            System.out.println("Repository Error (update): " + e.getMessage());
+            if (e.getErrorCode() == 1062) {
+                System.out.println("Cannot update user: username or email already exists.");
+            } else {
+                System.out.println("Repository Error (update): " + e.getMessage());
+            }
             return false;
         }
     }
@@ -135,14 +146,18 @@ public class UserRepositoryImpl implements UserRepository {
             prep.setInt(1, id);
             return prep.executeUpdate() > 0;
         } catch (SQLException e) {
-            System.out.println("Repository Error (deleteById): " + e.getMessage());
+            if (e.getErrorCode() == 1451) {
+                System.out.println("Cannot delete user: playlists are still linked to this account. Archive the user or delete their playlists first.");
+            } else {
+                System.out.println("Repository Error (deleteById): " + e.getMessage());
+            }
             return false;
         }
     }
 
     @Override
     public boolean archiveById(int id) {
-        String query = "UPDATE users SET is_archived = 1 WHERE id = ?";
+        String query = "UPDATE users SET is_archived = 1 WHERE id = ? AND is_archived = 0";
 
         try (Connection conn = dbConnection.connect();
              PreparedStatement prep = conn.prepareStatement(query)) {
@@ -157,7 +172,7 @@ public class UserRepositoryImpl implements UserRepository {
 
     @Override
     public boolean restoreById(int id) {
-        String query = "UPDATE users SET is_archived = 0 WHERE id = ?";
+        String query = "UPDATE users SET is_archived = 0 WHERE id = ? AND is_archived = 1";
 
         try (Connection conn = dbConnection.connect();
              PreparedStatement prep = conn.prepareStatement(query)) {
@@ -179,16 +194,9 @@ public class UserRepositoryImpl implements UserRepository {
              PreparedStatement prep = conn.prepareStatement(query)) {
 
             prep.setString(1, "%" + keyword + "%");
-
             try (ResultSet rs = prep.executeQuery()) {
                 while (rs.next()) {
-                    users.add(new User(
-                            rs.getInt("id"),
-                            rs.getString("username"),
-                            rs.getString("password"),
-                            rs.getString("email"),
-                            rs.getString("role")
-                    ));
+                    users.add(mapRow(rs));
                 }
             }
         } catch (SQLException e) {
@@ -197,33 +205,13 @@ public class UserRepositoryImpl implements UserRepository {
         return users;
     }
 
-    // Sa UserRepositoryImpl (JDBC)
-    @Override
-    public User findById(int id) {
-        String sql = "SELECT * FROM users WHERE id = ?";
-        try (Connection conn = dbConnection.connect();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-
-            stmt.setInt(1, id);
-            try (ResultSet rs = stmt.executeQuery()) {
-                if (rs.next()) {
-                    return mapRowToUser(rs);
-                }
-            }
-        } catch (SQLException e) {
-            System.out.println("Error finding user by ID: " + e.getMessage());
-        }
-        return null;
-    }
-
-    private User mapRowToUser(ResultSet rs) throws SQLException {
-        User user = new User();
-        user.setId(rs.getInt("id"));
-        user.setUsername(rs.getString("username"));
-        user.setPassword(rs.getString("password"));
-        user.setRole(rs.getString("role"));
-        // Kung may archived / active column ang users table mo:
-        // user.setArchived(rs.getBoolean("archived"));
-        return user;
+    private User mapRow(ResultSet rs) throws SQLException {
+        return new User(
+                rs.getInt("id"),
+                rs.getString("username"),
+                rs.getString("password"),
+                rs.getString("email"),
+                rs.getString("role")
+        );
     }
 }

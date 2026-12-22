@@ -2,9 +2,9 @@ package com.joysistvi.recordingapp.cliview;
 
 import com.joysistvi.recordingapp.model.Artist;
 import com.joysistvi.recordingapp.service.ArtistService;
+
 import java.util.List;
 import java.util.Scanner;
-
 
 public class ArtistView {
     private final ArtistService artistService;
@@ -17,6 +17,7 @@ public class ArtistView {
 
     public void handleMenu() {
         while (true) {
+            clearScreen();
             System.out.println("\n=== ARTIST MANAGEMENT ===");
             System.out.println("1. View All Active Artists");
             System.out.println("2. Create Artist");
@@ -29,46 +30,54 @@ public class ArtistView {
 
             int choice = promptForInt("Choose an option: ");
             switch (choice) {
-                case 1:
+                case 1 -> {
+                    clearScreen();
                     displayAllArtists();
                     pressEnterToContinue();
-                    break;
-                case 2:
+                }
+                case 2 -> {
+                    clearScreen();
                     promptCreateArtist();
                     pressEnterToContinue();
-                    break;
-                case 3:
+                }
+                case 3 -> {
+                    clearScreen();
                     promptUpdateArtist();
                     pressEnterToContinue();
-                    break;
-                case 4:
+                }
+                case 4 -> {
+                    clearScreen();
                     promptSearchArtists();
                     pressEnterToContinue();
-                    break;
-                case 5:
+                }
+                case 5 -> {
+                    clearScreen();
                     promptArchiveArtist();
                     pressEnterToContinue();
-                    break;
-                case 6:
+                }
+                case 6 -> {
+                    clearScreen();
                     promptRestoreArtist();
                     pressEnterToContinue();
-                    break;
-                case 7:
+                }
+                case 7 -> {
+                    clearScreen();
                     promptDeleteArtist();
                     pressEnterToContinue();
-                    break;
-                case 0:
+                }
+                case 0 -> {
                     return;
-                default:
+                }
+                default -> {
                     System.out.println("Invalid option. Please try again.");
                     pressEnterToContinue();
-                    break;
+                }
             }
         }
     }
 
     public void displayAllArtists() {
-        printArtistTable("\n----- Active Artists -----", artistService.getAllActiveArtists(), "No active artists found.");
+        printArtistTable("----- Active Artists -----", artistService.getAllActiveArtists(), "No active artists found.");
     }
 
     public void promptCreateArtist() {
@@ -76,8 +85,7 @@ public class ArtistView {
         System.out.print("Enter artist name: ");
         String name = scanner.nextLine();
 
-        boolean created = artistService.createArtist(name);
-        if (created) {
+        if (artistService.createArtist(name)) {
             System.out.println("Artist '" + name.trim() + "' created successfully!");
         } else {
             System.out.println("Failed to create artist.");
@@ -86,58 +94,59 @@ public class ArtistView {
 
     public void promptUpdateArtist() {
         System.out.println("\n=== UPDATE Artist ===");
-        displayAllArtists();
-        int id = promptForInt("Enter artist ID to update: "); // 16
+        List<Artist> active = artistService.getAllActiveArtists();
+        printArtistTable("----- Active Artists -----", active, "No active artists found.");
+        if (active == null || active.isEmpty()) {
+            return;
+        }
 
+        int id = promptForInt("Enter artist ID to update: ");
         Artist current = artistService.getArtistById(id);
-
         if (current == null) {
             System.out.println("Artist not found or invalid ID.");
             return;
         }
 
-        System.out.print("Enter new artist name (press Enter to keep current [" + current.getName() + "]):");
-        String name = scanner.nextLine();
-
-        if (name.trim().isEmpty()) {
+        System.out.print("Enter new artist name (press Enter to keep current [" + current.getName() + "]): ");
+        String name = scanner.nextLine().trim();
+        if (name.isEmpty()) {
             name = current.getName();
-        } else {
-            name = name.trim();
         }
 
-        boolean updated = artistService.updateArtist(id, name);
-        if (updated) {
+        if (artistService.updateArtist(id, name)) {
             System.out.println("Artist updated successfully!");
+            displayAllArtists();
         } else {
             System.out.println("No artist updated (check ID or input).");
-        }
-
-        if (updated) {
-            System.out.println();
-            displayAllArtists();
         }
     }
 
     public void promptDeleteArtist() {
         System.out.println("\n=== DELETE Artist ===");
-        displayAllArtists();
-        int id = promptForInt("Enter artist ID to delete: ");
+        List<Artist> active = artistService.getAllActiveArtists();
+        printArtistTable("----- Active Artists -----", active, "No active artists found.");
+        if (active == null || active.isEmpty()) {
+            return;
+        }
 
-        boolean deleted = artistService.deleteArtist(id);
-        if (deleted) {
+        int id = promptForInt("Enter artist ID to delete: ");
+        if (artistService.deleteArtist(id)) {
             System.out.println("Artist ID " + id + " deleted successfully!");
         } else {
-            System.out.println("No artist deleted (check ID or input).");
+            System.out.println("No artist deleted (check ID or linked albums).");
         }
     }
 
     public void promptArchiveArtist() {
         System.out.println("\n=== ARCHIVE Artist ===");
-        displayAllArtists();
-        int id = promptForInt("Enter artist ID to archive: ");
+        List<Artist> active = artistService.getAllActiveArtists();
+        printArtistTable("----- Active Artists -----", active, "No active artists found.");
+        if (active == null || active.isEmpty()) {
+            return;
+        }
 
-        boolean archived = artistService.archiveArtist(id);
-        if (archived) {
+        int id = promptForInt("Enter artist ID to archive: ");
+        if (artistService.archiveArtist(id)) {
             System.out.println("Artist ID " + id + " archived successfully!");
         } else {
             System.out.println("No artist archived (check ID or input).");
@@ -147,15 +156,13 @@ public class ArtistView {
     public void promptRestoreArtist() {
         System.out.println("\n=== RESTORE Artist ===");
         List<Artist> archivedArtists = artistService.getAllArchivedArtists();
-        printArtistTable("\n----- Archived Artists -----", archivedArtists, "No archived artists found.");
-
+        printArtistTable("----- Archived Artists -----", archivedArtists, "No archived artists found.");
         if (archivedArtists == null || archivedArtists.isEmpty()) {
             return;
         }
 
         int id = promptForInt("Enter artist ID to restore: ");
-        boolean restored = artistService.restoreArtist(id);
-        if (restored) {
+        if (artistService.restoreArtist(id)) {
             System.out.println("Artist ID " + id + " restored successfully!");
         } else {
             System.out.println("No archived artist restored (check ID or input).");
@@ -168,12 +175,10 @@ public class ArtistView {
         String keyword = scanner.nextLine();
 
         List<Artist> matches = artistService.searchArtists(keyword);
-        printArtistTable("\n----- Search Results (Keyword: '" + keyword.trim() + "') -----",
+        printArtistTable("----- Search Results (Keyword: '" + keyword.trim() + "') -----",
                 matches, "No matching active artists found.");
     }
 
-
-    // Helper Methods
     private void printArtistTable(String header, List<Artist> artists, String emptyMessage) {
         String border = "+------+---------------------------+";
 
@@ -227,5 +232,10 @@ public class ArtistView {
                 System.out.println("Invalid input. Please enter a valid number.");
             }
         }
+    }
+
+    private void clearScreen() {
+        System.out.print("\033[H\033[2J");
+        System.out.flush();
     }
 }

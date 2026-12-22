@@ -1,13 +1,14 @@
 package com.joysistvi.recordingapp.service;
 
 import com.joysistvi.recordingapp.model.User;
+
 import java.util.List;
 
 public interface UserService {
     List<User> getAllActiveUsers();
     List<User> getAllArchivedUsers();
     boolean createUser(String username, String rawPassword, String email);
-    boolean updateUser(int id, String username, String email);
+    boolean updateUser(int id, String username, String rawPassword, String email, String role);
     boolean deleteUser(int id);
     boolean archiveUser(int id);
     boolean restoreUser(int id);

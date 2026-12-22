@@ -10,6 +10,7 @@ import java.util.List;
 public class AlbumServiceImpl implements AlbumService {
     private static final int MIN_YEAR = 1900;
     private static final int MAX_YEAR = 2100;
+    private static final int MAX_NAME_LENGTH = 100;
 
     private final AlbumRepository albumRepository;
     private final ArtistRepository artistRepository;
@@ -25,12 +26,14 @@ public class AlbumServiceImpl implements AlbumService {
 
     @Override
     public List<Album> getAllActiveAlbums() {
-        return albumRepository.findAllActive();
+        List<Album> albums = albumRepository.findAllActive();
+        return albums != null ? albums : new ArrayList<>();
     }
 
     @Override
     public List<Album> getAllArchivedAlbums() {
-        return albumRepository.findAllArchived();
+        List<Album> albums = albumRepository.findAllArchived();
+        return albums != null ? albums : new ArrayList<>();
     }
 
     @Override
@@ -90,7 +93,8 @@ public class AlbumServiceImpl implements AlbumService {
             System.out.println("Validation Error: Search keyword cannot be blank.");
             return new ArrayList<>();
         }
-        return albumRepository.searchByName(keyword.trim());
+        List<Album> matches = albumRepository.searchByName(keyword.trim());
+        return matches != null ? matches : new ArrayList<>();
     }
 
     private boolean isValidId(int id, String label) {
@@ -104,6 +108,10 @@ public class AlbumServiceImpl implements AlbumService {
     private boolean isValidAlbumInput(String name, int year, int artistId) {
         if (name == null || name.trim().isEmpty()) {
             System.out.println("Validation Error: Album name cannot be blank.");
+            return false;
+        }
+        if (name.trim().length() > MAX_NAME_LENGTH) {
+            System.out.println("Validation Error: Album name cannot exceed " + MAX_NAME_LENGTH + " characters.");
             return false;
         }
         if (year < MIN_YEAR || year > MAX_YEAR) {

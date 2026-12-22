@@ -2,11 +2,17 @@ package com.joysistvi.recordingapp.service;
 
 import com.joysistvi.recordingapp.model.User;
 import com.joysistvi.recordingapp.repository.UserRepository;
-import java.util.ArrayList;
-import java.util.List;
 import org.mindrot.jbcrypt.BCrypt;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class UserServiceImpl implements UserService {
+    private static final int MAX_USERNAME_LENGTH = 50;
+    private static final int MAX_EMAIL_LENGTH = 100;
+    private static final int MIN_PASSWORD_LENGTH = 6;
+    private static final String EMAIL_REGEX = "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$";
+
     private final UserRepository userRepository;
 
     public UserServiceImpl(UserRepository userRepository) {
@@ -28,22 +34,24 @@ public class UserServiceImpl implements UserService {
         if (!isValidUserProfile(username, email)) {
             return false;
         }
-        if (rawPassword == null || rawPassword.trim().length() < 6) {
-            System.out.println("Validation Error: Password must be at least 6 characters.");
+        String trimmedPassword = rawPassword == null ? "" : rawPassword.trim();
+        if (trimmedPassword.length() < MIN_PASSWORD_LENGTH) {
+            System.out.println("Validation Error: Password must be at least " + MIN_PASSWORD_LENGTH + " characters.");
             return false;
         }
-        if (userRepository.findByUsername(username.trim()) != null) {
+        String trimmedUsername = username.trim();
+        if (userRepository.findByUsername(trimmedUsername) != null) {
             System.out.println("Validation Error: Username already exists.");
             return false;
         }
 
-        String hashedPassword = BCrypt.hashpw(rawPassword, BCrypt.gensalt());
-        User user = new User(username.trim(), hashedPassword, email.trim(), "USER");
+        String hashedPassword = BCrypt.hashpw(trimmedPassword, BCrypt.gensalt());
+        User user = new User(trimmedUsername, hashedPassword, email.trim(), "USER");
         return userRepository.save(user);
     }
 
     @Override
-    public boolean updateUser(int id, String username, String email) {
+    public boolean updateUser(int id, String username, String rawPassword, String email, String role) {
         if (id <= 0) {
             System.out.println("Validation Error: User ID must be greater than 0.");
             return false;
@@ -51,8 +59,36 @@ public class UserServiceImpl implements UserService {
         if (!isValidUserProfile(username, email)) {
             return false;
         }
+        String normalizedRole = role == null ? "" : role.trim().toUpperCase();
+        if (!normalizedRole.equals("ADMIN") && !normalizedRole.equals("USER")) {
+            System.out.println("Validation Error: Role must be ADMIN or USER.");
+            return false;
+        }
 
-        User user = new User(id, username.trim(), null, email.trim(), null);
+        User existing = userRepository.findById(id);
+        if (existing == null) {
+            System.out.println("Validation Error: Active user not found.");
+            return false;
+        }
+
+        String trimmedUsername = username.trim();
+        User usernameOwner = userRepository.findByUsername(trimmedUsername);
+        if (usernameOwner != null && usernameOwner.getId() != id) {
+            System.out.println("Validation Error: Username already exists.");
+            return false;
+        }
+
+        String passwordToStore = existing.getPassword();
+        String trimmedPassword = rawPassword == null ? "" : rawPassword.trim();
+        if (!trimmedPassword.isEmpty() && !trimmedPassword.equals(existing.getPassword())) {
+            if (trimmedPassword.length() < MIN_PASSWORD_LENGTH) {
+                System.out.println("Validation Error: Password must be at least " + MIN_PASSWORD_LENGTH + " characters.");
+                return false;
+            }
+            passwordToStore = BCrypt.hashpw(trimmedPassword, BCrypt.gensalt());
+        }
+
+        User user = new User(id, trimmedUsername, passwordToStore, email.trim(), normalizedRole);
         return userRepository.update(user);
     }
 
@@ -89,23 +125,30 @@ public class UserServiceImpl implements UserService {
             System.out.println("Validation Error: Search keyword cannot be blank.");
             return new ArrayList<>();
         }
-        return userRepository.searchByUsername(keyword.trim());
+        List<User> results = userRepository.searchByUsername(keyword.trim());
+        return results != null ? results : new ArrayList<>();
     }
 
     @Override
     public User loginUser(String username, String rawPassword) {
-        if (username == null || username.trim().isEmpty() || rawPassword == null || rawPassword.isEmpty()) {
+        String trimmedUsername = username == null ? "" : username.trim();
+        String trimmedPassword = rawPassword == null ? "" : rawPassword.trim();
+        if (trimmedUsername.isEmpty() || trimmedPassword.isEmpty()) {
             System.out.println("Validation Error: Username and password are required.");
             return null;
         }
 
-        User existing = userRepository.findByUsername(username.trim());
+        User existing = userRepository.findByUsername(trimmedUsername);
         if (existing == null || existing.getPassword() == null) {
             return null;
         }
 
-        if (BCrypt.checkpw(rawPassword, existing.getPassword())) {
-            return existing;
+        try {
+            if (BCrypt.checkpw(trimmedPassword, existing.getPassword())) {
+                return existing;
+            }
+        } catch (IllegalArgumentException e) {
+            System.out.println("Login Error: Account password hash is invalid. Please update it in Users Management.");
         }
         return null;
     }
@@ -119,12 +162,23 @@ public class UserServiceImpl implements UserService {
     }
 
     private boolean isValidUserProfile(String username, String email) {
-        if (username == null || username.trim().isEmpty()) {
+        String trimmedUsername = username == null ? "" : username.trim();
+        if (trimmedUsername.isEmpty()) {
             System.out.println("Validation Error: Username cannot be blank.");
             return false;
         }
-        if (email == null || email.trim().isEmpty() || !email.contains("@") || !email.contains(".")) {
+        if (trimmedUsername.length() > MAX_USERNAME_LENGTH) {
+            System.out.println("Validation Error: Username cannot exceed " + MAX_USERNAME_LENGTH + " characters.");
+            return false;
+        }
+
+        String trimmedEmail = email == null ? "" : email.trim();
+        if (trimmedEmail.isEmpty() || !trimmedEmail.matches(EMAIL_REGEX)) {
             System.out.println("Validation Error: Please enter a valid email address.");
+            return false;
+        }
+        if (trimmedEmail.length() > MAX_EMAIL_LENGTH) {
+            System.out.println("Validation Error: Email cannot exceed " + MAX_EMAIL_LENGTH + " characters.");
             return false;
         }
         return true;

@@ -12,7 +12,12 @@ import java.util.List;
 
 public class AlbumRepositoryImpl implements AlbumRepository {
 
-    private static final String SELECT_BASE =
+    private static final String SELECT_ACTIVE_BASE =
+            "SELECT al.id, al.name, al.`year`, al.artist_id, ar.name AS artist_name, al.is_archived " +
+                    "FROM albums al " +
+                    "INNER JOIN artists ar ON al.artist_id = ar.id AND ar.is_archived = 0 ";
+
+    private static final String SELECT_ALL_BASE =
             "SELECT al.id, al.name, al.`year`, al.artist_id, ar.name AS artist_name, al.is_archived " +
                     "FROM albums al " +
                     "LEFT JOIN artists ar ON al.artist_id = ar.id ";
@@ -57,13 +62,13 @@ public class AlbumRepositoryImpl implements AlbumRepository {
 
     @Override
     public List<Album> findAllActive() {
-        return queryList(SELECT_BASE + "WHERE al.is_archived = 0 ORDER BY al.id ASC",
+        return queryList(SELECT_ACTIVE_BASE + "WHERE al.is_archived = 0 ORDER BY al.id ASC",
                 "findAllActive", null);
     }
 
     @Override
     public List<Album> findAllArchived() {
-        return queryList(SELECT_BASE + "WHERE al.is_archived = 1 ORDER BY al.id ASC",
+        return queryList(SELECT_ALL_BASE + "WHERE al.is_archived = 1 ORDER BY al.id ASC",
                 "findAllArchived", null);
     }
 
@@ -79,14 +84,18 @@ public class AlbumRepositoryImpl implements AlbumRepository {
             prep.setInt(3, album.getArtistId());
             return prep.executeUpdate() > 0;
         } catch (SQLException e) {
-            System.out.println("Repository Error (save): " + e.getMessage());
+            if (e.getErrorCode() == 1062) {
+                System.out.println("Cannot save album: duplicate album entry.");
+            } else {
+                System.out.println("Repository Error (save): " + e.getMessage());
+            }
             return false;
         }
     }
 
     @Override
     public boolean update(Album album) {
-        String query = "UPDATE albums SET name = ?, `year` = ?, artist_id = ? WHERE id = ?";
+        String query = "UPDATE albums SET name = ?, `year` = ?, artist_id = ? WHERE id = ? AND is_archived = 0";
 
         try (Connection conn = dbConnection.connect();
              PreparedStatement prep = conn.prepareStatement(query)) {
@@ -104,17 +113,31 @@ public class AlbumRepositoryImpl implements AlbumRepository {
 
     @Override
     public boolean deleteById(int id) {
-        return executeById("DELETE FROM albums WHERE id = ?", id, "deleteById");
+        String query = "DELETE FROM albums WHERE id = ?";
+
+        try (Connection conn = dbConnection.connect();
+             PreparedStatement prep = conn.prepareStatement(query)) {
+
+            prep.setInt(1, id);
+            return prep.executeUpdate() > 0;
+        } catch (SQLException e) {
+            if (e.getErrorCode() == 1451) {
+                System.out.println("Cannot delete album: songs are still linked to this album. Archive it or delete its songs first.");
+            } else {
+                System.out.println("Repository Error (deleteById): " + e.getMessage());
+            }
+            return false;
+        }
     }
 
     @Override
     public boolean archiveById(int id) {
-        return executeById("UPDATE albums SET is_archived = 1 WHERE id = ?", id, "archiveById");
+        return executeById("UPDATE albums SET is_archived = 1 WHERE id = ? AND is_archived = 0", id, "archiveById");
     }
 
     @Override
     public boolean restoreById(int id) {
-        return executeById("UPDATE albums SET is_archived = 0 WHERE id = ?", id, "restoreById");
+        return executeById("UPDATE albums SET is_archived = 0 WHERE id = ? AND is_archived = 1", id, "restoreById");
     }
 
     private boolean executeById(String query, int id, String label) {
@@ -131,13 +154,13 @@ public class AlbumRepositoryImpl implements AlbumRepository {
 
     @Override
     public List<Album> searchByName(String keyword) {
-        return queryList(SELECT_BASE + "WHERE al.is_archived = 0 AND al.name LIKE ? ORDER BY al.id ASC",
+        return queryList(SELECT_ACTIVE_BASE + "WHERE al.is_archived = 0 AND al.name LIKE ? ORDER BY al.id ASC",
                 "searchByName", "%" + keyword + "%");
     }
 
     @Override
     public Album findById(int id) {
-        String query = SELECT_BASE + "WHERE al.id = ? AND al.is_archived = 0";
+        String query = SELECT_ACTIVE_BASE + "WHERE al.id = ? AND al.is_archived = 0";
 
         try (Connection conn = dbConnection.connect();
              PreparedStatement prep = conn.prepareStatement(query)) {

@@ -8,6 +8,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class SongServiceImpl implements SongService {
+    private static final int MAX_TITLE_LENGTH = 150;
+    private static final int MAX_GENRE_LENGTH = 50;
+    private static final int MAX_LENGTH_CHARS = 10;
+    private static final String LENGTH_REGEX = "\\d{1,7}:[0-5]\\d";
+
     private final SongRepository songRepository;
     private final AlbumRepository albumRepository;
 
@@ -22,12 +27,14 @@ public class SongServiceImpl implements SongService {
 
     @Override
     public List<Song> getAllActiveSongs() {
-        return songRepository.findAllActive();
+        List<Song> songs = songRepository.findAllActive();
+        return songs != null ? songs : new ArrayList<>();
     }
 
     @Override
     public List<Song> getAllArchivedSongs() {
-        return songRepository.findAllArchived();
+        List<Song> songs = songRepository.findAllArchived();
+        return songs != null ? songs : new ArrayList<>();
     }
 
     @Override
@@ -87,7 +94,8 @@ public class SongServiceImpl implements SongService {
             System.out.println("Validation Error: Search keyword cannot be blank.");
             return new ArrayList<>();
         }
-        return songRepository.searchByTitle(keyword.trim());
+        List<Song> matches = songRepository.searchByTitle(keyword.trim());
+        return matches != null ? matches : new ArrayList<>();
     }
 
     private boolean isValidId(int id, String label) {
@@ -103,12 +111,25 @@ public class SongServiceImpl implements SongService {
             System.out.println("Validation Error: Song title cannot be blank.");
             return false;
         }
+        if (title.trim().length() > MAX_TITLE_LENGTH) {
+            System.out.println("Validation Error: Song title cannot exceed " + MAX_TITLE_LENGTH + " characters.");
+            return false;
+        }
         if (genre == null || genre.trim().isEmpty()) {
             System.out.println("Validation Error: Genre cannot be blank.");
             return false;
         }
+        if (genre.trim().length() > MAX_GENRE_LENGTH) {
+            System.out.println("Validation Error: Genre cannot exceed " + MAX_GENRE_LENGTH + " characters.");
+            return false;
+        }
         if (length == null || length.trim().isEmpty()) {
             System.out.println("Validation Error: Length cannot be blank.");
+            return false;
+        }
+        String trimmedLength = length.trim();
+        if (trimmedLength.length() > MAX_LENGTH_CHARS || !trimmedLength.matches(LENGTH_REGEX)) {
+            System.out.println("Validation Error: Length must be in M:SS format (e.g., 3:45).");
             return false;
         }
         if (albumId <= 0) {
